@@ -20,6 +20,7 @@ function mergeDocx(templateRelativePath, rowData) {
     delimiters: { start: '<<', end: '>>' },
     paragraphLoop: true,
     linebreaks: true,
+    nullGetter: () => '',
   });
 
   doc.render(normalizeRow(rowData));

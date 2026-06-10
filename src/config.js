@@ -9,11 +9,12 @@ const MED_TECH_ALIASES = {
   '1': 'primary',
   p: 'primary',
   main: 'primary',
-  relief: 'relief',
-  reliver: 'relief',
-  '2': 'relief',
-  r: 'relief',
-  backup: 'relief',
+  relief: 'reliever',
+  reliever: 'reliever',
+  reliver: 'reliever',
+  '2': 'reliever',
+  r: 'reliever',
+  backup: 'reliever',
 };
 
 function loadConfig() {
@@ -58,6 +59,15 @@ function resolveMedTech(row = {}) {
   if (fromEnv) return fromEnv;
 
   return config.defaultMedTech || 'primary';
+}
+
+function getMedTechOptions() {
+  const config = loadConfig();
+
+  return Object.entries(config.medTechs || {}).map(([key, value]) => ({
+    key,
+    label: value.label || key,
+  }));
 }
 
 function getMedTechConfig(medTechKey) {
@@ -109,11 +119,35 @@ function resolveTemplatePath(sheetName, medTechKey) {
   return relativePath;
 }
 
+function resolveRecordPngTemplatePath(sheetName) {
+  const config = loadConfig();
+  const sheetConfig = getSheetConfig(sheetName);
+  const templateFile = sheetConfig.recordPngTemplateFile || sheetConfig.templateFile;
+  const templateFolder = config.recordPngTemplateFolder || 'templates/records';
+
+  if (!templateFile) {
+    throw new Error(`No compact template configured for sheet "${sheetName}"`);
+  }
+
+  const relativePath = path.join(templateFolder, path.basename(templateFile));
+  const absolutePath = projectPath(relativePath);
+
+  if (!fs.existsSync(absolutePath)) {
+    throw new Error(
+      `Compact record PNG template not found for sheet "${sheetName}": ${absolutePath}`
+    );
+  }
+
+  return relativePath;
+}
+
 module.exports = {
   loadConfig,
   getSheetConfig,
   getMedTechConfig,
+  getMedTechOptions,
   normalizeMedTechKey,
   resolveMedTech,
+  resolveRecordPngTemplatePath,
   resolveTemplatePath,
 };

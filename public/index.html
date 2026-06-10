@@ -32,8 +32,26 @@
       }
 
       h1 {
-        margin: 0 0 8px;
+        margin: 0;
         font-size: 1.8rem;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      .brand-logo {
+        display: none;
+        height: 44px;
+        width: 44px;
+        object-fit: contain;
+      }
+
+      .brand-logo.show {
+        display: block;
       }
 
       h2 {
@@ -69,9 +87,48 @@
         cursor: wait;
       }
 
+      select {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font: inherit;
+        padding: 8px 10px;
+      }
+
       .buttons {
         display: grid;
         gap: 10px;
+      }
+
+      .options {
+        display: grid;
+        gap: 14px;
+        margin: 18px 0 6px;
+        padding: 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+      }
+
+      .option-group {
+        display: grid;
+        gap: 8px;
+      }
+
+      .option-label {
+        color: #374151;
+        font-weight: 600;
+      }
+
+      .checkbox-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .checkbox-row label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
       }
 
       .status {
@@ -115,11 +172,58 @@
   <body>
     <main>
       <div class="card">
-        <h1>Lab Doc Merge</h1>
+        <div class="brand">
+          <img id="brandLogo" class="brand-logo" alt="Lab logo" />
+          <h1>Lab Doc Merge</h1>
+        </div>
         <p>
           Check <strong>Include_Merge</strong> on ready rows in Google Sheets,
           then generate by test type or all at once.
         </p>
+
+        <div class="options">
+          <div class="option-group">
+            <label class="option-label" for="medTechSelect">Med tech</label>
+            <select id="medTechSelect"></select>
+          </div>
+
+          <div class="option-group">
+            <div class="option-label">Output formats</div>
+            <div class="checkbox-row">
+              <label><input type="checkbox" name="format" value="pdf" checked /> PDF</label>
+              <label><input type="checkbox" name="format" value="docx" /> DOCX</label>
+              <label><input type="checkbox" name="format" value="png" /> PNG</label>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <div class="option-label">Generate Record Image of Reports</div>
+            <div class="checkbox-row">
+              <label>
+                <input type="radio" name="recordPng" value="yes" checked />
+                Yes
+              </label>
+              <label>
+                <input type="radio" name="recordPng" value="no" />
+                No
+              </label>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <div class="option-label">Batch Printing</div>
+            <div class="checkbox-row">
+              <label>
+                <input type="radio" name="batchPrinting" value="yes" />
+                Yes
+              </label>
+              <label>
+                <input type="radio" name="batchPrinting" value="no" checked />
+                No
+              </label>
+            </div>
+          </div>
+        </div>
 
         <h2>By test type</h2>
         <div id="sheetButtons" class="buttons"></div>
@@ -143,6 +247,8 @@
     <script>
       const sheetButtons = document.getElementById('sheetButtons');
       const generateAllBtn = document.getElementById('generateAllBtn');
+      const brandLogo = document.getElementById('brandLogo');
+      const medTechSelect = document.getElementById('medTechSelect');
       const status = document.getElementById('status');
       let isRunning = false;
 
@@ -157,6 +263,33 @@
         sheetButtons.querySelectorAll('button').forEach((button) => {
           button.disabled = disabled;
         });
+        medTechSelect.disabled = disabled;
+        document.querySelectorAll('input[name="format"]').forEach((input) => {
+          input.disabled = disabled;
+        });
+        document.querySelectorAll('input[name="recordPng"]').forEach((input) => {
+          input.disabled = disabled;
+        });
+        document.querySelectorAll('input[name="batchPrinting"]').forEach((input) => {
+          input.disabled = disabled;
+        });
+      }
+
+      function getSelectedFormats() {
+        const formats = Array.from(document.querySelectorAll('input[name="format"]:checked')).map(
+          (input) => input.value
+        );
+
+        const recordPngChoice = document.querySelector('input[name="recordPng"]:checked');
+        if (recordPngChoice?.value === 'yes') {
+          formats.push('record_png');
+        }
+
+        return formats;
+      }
+
+      function isBatchPrintingSelected() {
+        return document.querySelector('input[name="batchPrinting"]:checked')?.value === 'yes';
       }
 
       function renderResult(data, emptyMessage) {
@@ -183,6 +316,17 @@
           html += '</ul>';
         }
 
+        if (data.batchFiles?.pdf || data.batchFiles?.docx) {
+          html += '<p><strong>Batch files:</strong></p><ul>';
+          if (data.batchFiles.pdf) {
+            html += `<li>PDF: ${data.batchFiles.pdf}</li>`;
+          }
+          if (data.batchFiles.docx) {
+            html += `<li>DOCX: ${data.batchFiles.docx}</li>`;
+          }
+          html += '</ul>';
+        }
+
         showStatus(data.errorCount > 0 ? 'error' : 'success', html);
       }
 
@@ -193,23 +337,39 @@
         showStatus('info', `Generating ${label}...`);
 
         try {
-          const body = sheetName ? { sheetName } : {};
+          const formats = getSelectedFormats();
+
+          if (formats.length === 0) {
+            showStatus('error', 'Choose at least one output format.');
+            return;
+          }
+
+          const body = {
+            formats,
+            medTech: medTechSelect.value,
+            batchPrinting: isBatchPrintingSelected(),
+          };
+
+          if (sheetName) {
+            body.sheetName = sheetName;
+          }
+
           const response = await fetch('/generate-all', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           });
-          const data = await response.json();
+          const result = await response.json();
 
-          if (!response.ok || !data.ok) {
-            throw new Error(data.error || 'Generate failed');
+          if (!response.ok || !result.ok) {
+            throw new Error(result.error || 'Generate failed');
           }
 
           const emptyMessage = sheetName
             ? `No rows with <strong>Include_Merge</strong> checked on <strong>${sheetName}</strong>.`
             : 'No rows with <strong>Include_Merge</strong> checked were found.';
 
-          renderResult(data, emptyMessage);
+          renderResult(result, emptyMessage);
         } catch (error) {
           showStatus('error', error.message || 'Something went wrong');
         } finally {
@@ -227,6 +387,14 @@
           }
 
           sheetButtons.innerHTML = '';
+          medTechSelect.innerHTML = '';
+
+          for (const medTech of data.medTechs || []) {
+            const option = document.createElement('option');
+            option.value = medTech.key;
+            option.textContent = medTech.label;
+            medTechSelect.appendChild(option);
+          }
 
           for (const sheetName of data.sheets) {
             const button = document.createElement('button');
@@ -242,10 +410,25 @@
         }
       }
 
+      async function loadLogo() {
+        try {
+          const response = await fetch('/api/logo');
+          const data = await response.json();
+
+          if (data.logoUrl) {
+            brandLogo.src = data.logoUrl;
+            brandLogo.classList.add('show');
+          }
+        } catch (_error) {
+          // Logo is optional; keep the dashboard usable if it is missing.
+        }
+      }
+
       generateAllBtn.addEventListener('click', () =>
         runGenerate({ label: 'all included reports' })
       );
 
+      loadLogo();
       loadSheets();
     </script>
   </body>

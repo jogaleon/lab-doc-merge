@@ -10,7 +10,7 @@ Template placeholders use the same spelling as column headers: `<<Name>>`, `<<WB
 |--------|-------------|
 | Date | `<<Date>>` |
 | Include_Merge | (trigger only — not in template) |
-| Med_Tech | (optional — `primary` or `relief`; picks template folder) |
+| Med_Tech | (optional — `primary` or `reliever`; picks template folder) |
 | # | `<<#>>` |
 | Time In | `<<Time In>>` |
 | Time Out | `<<Time Out>>` |
@@ -52,7 +52,7 @@ Template placeholders use the same spelling as column headers: `<<Name>>`, `<<WB
 
 ---
 
-## 2) Blood Chem
+## Blood Chem
 
 | Column | Placeholder |
 |--------|-------------|

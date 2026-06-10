@@ -1,4 +1,6 @@
 const { loadConfig } = require('./config');
+const { createBatchFiles } = require('./batch');
+const { openFile } = require('./convert');
 const { generateOneReport } = require('./generate');
 const {
   getSheetsClient,
@@ -31,13 +33,20 @@ function resolveTargetSheets(sheetName, sheetNames) {
   return available;
 }
 
-async function processSheet({ sheetsClient, sheetName, config, formats, openPdf }) {
+async function processSheet({
+  sheetsClient,
+  sheetName,
+  config,
+  formats,
+  openPdf,
+  medTech,
+}) {
   const generated = [];
   const errors = [];
+  const updateContexts = [];
   let scannedRows = 0;
 
-  const { headers, rows } = await readSheetRows(sheetsClient, sheetName);
-  const sheetUpdates = [];
+  const { headers, rows } = await readSheetRows(sheetsClient, sheetName, config);
 
   for (const row of rows) {
     scannedRows += 1;
@@ -55,6 +64,7 @@ async function processSheet({ sheetsClient, sheetName, config, formats, openPdf 
         row: rowData,
         formats,
         openPdf,
+        medTech,
       });
 
       generated.push({
@@ -62,12 +72,16 @@ async function processSheet({ sheetsClient, sheetName, config, formats, openPdf 
         rowNumber: row.__rowNumber,
         patientName: result.patientName,
         medTech: result.medTech,
+        files: result.files,
         primaryFile: result.primaryFile,
       });
 
-      sheetUpdates.push(
-        ...buildPostGenerateUpdates(headers, row.__rowNumber, result, config)
-      );
+      updateContexts.push({
+        sheetName,
+        headers,
+        rowNumber: row.__rowNumber,
+        result,
+      });
     } catch (error) {
       errors.push({
         sheetName,
@@ -78,19 +92,57 @@ async function processSheet({ sheetsClient, sheetName, config, formats, openPdf 
     }
   }
 
-  await applySheetUpdates(sheetsClient, sheetName, sheetUpdates);
-
-  return { generated, errors, scannedRows };
+  return { generated, errors, scannedRows, updateContexts };
 }
 
-async function generateAllIncluded({ formats, openPdf, sheetName, sheetNames }) {
+function getBatchPrimaryFile(batchFiles) {
+  return batchFiles.pdf || batchFiles.docx || null;
+}
+
+async function applyAllSheetUpdates({ sheetsClient, config, updateContexts, batchFiles }) {
+  const updatesBySheet = new Map();
+  const batchPrimaryFile = getBatchPrimaryFile(batchFiles);
+
+  for (const context of updateContexts) {
+    const result = batchPrimaryFile
+      ? { ...context.result, primaryFile: batchPrimaryFile }
+      : context.result;
+    const updates = buildPostGenerateUpdates(
+      context.headers,
+      context.rowNumber,
+      result,
+      config
+    );
+
+    if (!updatesBySheet.has(context.sheetName)) {
+      updatesBySheet.set(context.sheetName, []);
+    }
+
+    updatesBySheet.get(context.sheetName).push(...updates);
+  }
+
+  for (const [targetSheetName, updates] of updatesBySheet) {
+    await applySheetUpdates(sheetsClient, targetSheetName, updates);
+  }
+}
+
+async function generateAllIncluded({
+  formats,
+  openPdf,
+  sheetName,
+  sheetNames,
+  medTech,
+  batchPrinting = false,
+}) {
   const config = loadConfig();
   const sheetsClient = await getSheetsClient();
   const targets = resolveTargetSheets(sheetName, sheetNames);
 
   const generated = [];
   const errors = [];
+  const updateContexts = [];
   let scannedRows = 0;
+  let reportsOutputDir = null;
 
   for (const targetSheet of targets) {
     const result = await processSheet({
@@ -98,19 +150,47 @@ async function generateAllIncluded({ formats, openPdf, sheetName, sheetNames }) 
       sheetName: targetSheet,
       config,
       formats,
-      openPdf,
+      openPdf: batchPrinting ? false : openPdf,
+      medTech,
     });
 
     generated.push(...result.generated);
     errors.push(...result.errors);
+    updateContexts.push(...result.updateContexts);
     scannedRows += result.scannedRows;
+
+    reportsOutputDir = reportsOutputDir || result.updateContexts[0]?.result.reportsOutputDir;
   }
+
+  const batchFiles =
+    batchPrinting && reportsOutputDir
+      ? await createBatchFiles({
+          generated,
+          formats,
+          reportsOutputDir,
+          scopeLabel: targets.length === 1 ? targets[0] : 'ALL',
+          openPdf,
+        })
+      : { pdf: null, docx: null };
+
+  if (batchPrinting && generated.length === 1 && openPdf && generated[0].files?.pdf) {
+    openFile(generated[0].files.pdf);
+  }
+
+  await applyAllSheetUpdates({
+    sheetsClient,
+    config,
+    updateContexts,
+    batchFiles,
+  });
 
   return {
     generatedCount: generated.length,
     errorCount: errors.length,
     scannedRows,
     sheetNames: targets,
+    batchPrinting,
+    batchFiles,
     generated,
     errors,
   };

@@ -51,10 +51,12 @@ function columnIndexToLetter(index) {
 }
 
 function rowsToObjects(headers, valueRows) {
+  const normalizedHeaders = headers.map((header) => String(header ?? '').trim());
+
   return valueRows.map((values, rowOffset) => {
     const row = { __rowNumber: rowOffset + 2 };
 
-    headers.forEach((header, index) => {
+    normalizedHeaders.forEach((header, index) => {
       if (!header) return;
       row[header] = values[index] ?? '';
     });
@@ -63,8 +65,10 @@ function rowsToObjects(headers, valueRows) {
   });
 }
 
-async function readSheetRows(sheetsClient, sheetName) {
-  const range = `${quoteSheetName(sheetName)}!A:ZZ`;
+async function readSheetRows(sheetsClient, sheetName, config = loadConfig()) {
+  const lastColumn = config.lastColumnToRead || 'AZ';
+  const maxRows = Number(config.maxRowsToRead || 500);
+  const range = `${quoteSheetName(sheetName)}!A1:${lastColumn}${maxRows}`;
   const response = await sheetsClient.spreadsheets.values.get({
     spreadsheetId: getSpreadsheetId(),
     range,
@@ -76,9 +80,12 @@ async function readSheetRows(sheetsClient, sheetName) {
   }
 
   const [headers, ...valueRows] = values;
+  const normalizedHeaders = headers.map((header) => String(header ?? '').trim());
+
   return {
-    headers,
-    rows: rowsToObjects(headers, valueRows),
+    headers: normalizedHeaders,
+    rows: rowsToObjects(normalizedHeaders, valueRows),
+    range,
   };
 }
 

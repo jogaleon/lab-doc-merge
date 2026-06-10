@@ -1,5 +1,6 @@
+const fs = require('fs');
 const express = require('express');
-const { loadConfig } = require('./config');
+const { getMedTechOptions, loadConfig } = require('./config');
 const { generateOneReport } = require('./generate');
 const { generateAllIncluded } = require('./generate-all');
 const { parseFormats, projectPath } = require('./utils');
@@ -20,6 +21,7 @@ function createServer({ port, apiKey, defaultFormats, autoOpenPdf }) {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
   app.use(express.static(projectPath('public')));
+  app.use('/assets', express.static(projectPath('assets')));
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true, service: 'lab-doc-merge' });
@@ -30,6 +32,24 @@ function createServer({ port, apiKey, defaultFormats, autoOpenPdf }) {
     res.json({
       ok: true,
       sheets: Object.keys(config.sheets),
+      medTechs: getMedTechOptions(),
+    });
+  });
+
+  app.get('/api/logo', (_req, res) => {
+    const assetsDir = projectPath('assets');
+
+    if (!fs.existsSync(assetsDir)) {
+      return res.json({ ok: true, logoUrl: null });
+    }
+
+    const logoFile = fs
+      .readdirSync(assetsDir)
+      .find((file) => file.toLowerCase().endsWith('.png'));
+
+    return res.json({
+      ok: true,
+      logoUrl: logoFile ? `/assets/${encodeURIComponent(logoFile)}` : null,
     });
   });
 
@@ -42,6 +62,8 @@ function createServer({ port, apiKey, defaultFormats, autoOpenPdf }) {
         openPdf: autoOpenPdf,
         sheetName: req.body?.sheetName,
         sheetNames: req.body?.sheetNames,
+        medTech: req.body?.medTech,
+        batchPrinting: req.body?.batchPrinting === true,
       });
 
       return res.json({
@@ -75,6 +97,7 @@ function createServer({ port, apiKey, defaultFormats, autoOpenPdf }) {
         row,
         formats: parseFormats(formats, defaultFormats),
         openPdf: autoOpenPdf,
+        medTech: req.body?.medTech,
       });
 
       return res.json({

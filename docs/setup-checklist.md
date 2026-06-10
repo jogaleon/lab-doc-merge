@@ -14,7 +14,7 @@
 
 - [x] GitHub repo linked (`jogaleon/lab-doc-merge`)
 
-- [x] CBC templates tested (CSV) — data, formatting, primary/relief OK
+- [x] CBC templates tested (CSV) — data, formatting, primary/reliever OK
 
 
 
@@ -74,6 +74,14 @@ Add to both `templates/primary/` and `templates/relief/`:
 
 - `hgba1c.docx`
 
+- `thyroid.docx`
+
+For compact patient-record PNGs, also add simplified templates to `templates/records/`:
+
+- `cbc.docx`
+- `blood-chem.docx`
+- `lipid-profile.docx`
+- `hgba1c.docx`
 - `thyroid.docx`
 
 
@@ -138,11 +146,21 @@ Leave this window open during lab hours.
 
 2. In Google Sheets, check **`Include_Merge`** on ready rows
 
-3. Click **Generate all included reports**
+3. Choose **Primary Med Tech** or **Reliever Med Tech**
 
-4. PDFs open on this laptop → print
+4. Choose output formats: **PDF**, **DOCX**, **PNG**, **Record PNG**
 
-5. `Include_Merge` unchecked and `File` column filled automatically
+5. Choose **Batch Printing**: **Yes** to combine multiple PDF/DOCX reports, **No** for one file per report
+
+6. Click **Generate CBC**, another test-specific button, or **Generate all included reports**
+
+7. Normal outputs are saved in `output/reports/`
+
+8. Record images are saved in `output/record-images/`
+
+9. PDFs open on this laptop → print
+
+10. `Include_Merge` unchecked and `File` column filled automatically
 
 
 
@@ -150,7 +168,7 @@ Leave this window open during lab hours.
 
 
 
-### Step 5 — Relief shift
+### Step 5 — Reliever shift
 
 
 
@@ -160,7 +178,7 @@ Edit `.env`:
 
 ```env
 
-ACTIVE_MED_TECH=relief
+ACTIVE_MED_TECH=reliever
 
 ```
 

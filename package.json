@@ -20,10 +20,12 @@
   "license": "UNLICENSED",
   "dependencies": {
     "csv-parse": "^5.6.0",
+    "docx-merger": "^1.2.2",
     "docxtemplater": "^3.55.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "googleapis": "^144.0.0",
+    "pdf-lib": "^1.17.1",
     "pdf-to-img": "^4.4.0",
     "pizzip": "^3.1.7"
   }

@@ -23,7 +23,7 @@ lab-doc-merge/
     merge.js           # fills <<placeholders>> in .docx
     convert.js         # DOCX → PDF → PNG (Windows + Word)
   templates/           # put your .docx templates here
-  output/              # generated files (by date)
+  output/              # generated files (`reports/`, `record-images/`)
   public/              # browser button UI
 ```
 
@@ -123,21 +123,21 @@ Requires Word installed on the lab PC. Layout usually matches your `.docx` templ
 
 **Note:** LibreOffice may shift spacing slightly vs Word. After switching, print one CBC test report and compare to your current Autocrat output.
 
-### 2. Add templates (primary + relief med techs)
+### 2. Add templates (primary + reliever med techs)
 
 Each med tech needs their own templates (name, license, signature in the footer):
 
 ```text
 templates/primary/   ← 5 .docx files (one per sheet tab)
-templates/relief/    ← 5 .docx files (same names, different footer)
+templates/relief/    ← 5 .docx files for the reliever (same names, different footer)
 ```
 
 See `templates/README.md` and `docs/med-techs.md`.
 
 **Who is on shift?** Either:
 
-- set `ACTIVE_MED_TECH=primary` or `relief` in `.env` and restart the server, or
-- add a `Med_Tech` column on the sheet (`primary` / `relief`)
+- choose **Primary Med Tech** or **Reliever Med Tech** from the dashboard dropdown, or
+- add a `Med_Tech` column on the sheet (`primary` / `reliever`)
 
 Configured sheet tabs (must match Google Sheets exactly):
 
@@ -164,20 +164,57 @@ Follow `docs/google-sheets-setup.md` to add `credentials.json` and `SPREADSHEET_
 1. Run the server on the **med tech laptop**: `npm start`
 2. Open **http://localhost:3456** (or `scripts/open-dashboard.bat`)
 3. Check `Include_Merge` on ready rows in Google Sheets
-4. Click **Generate CBC**, **Generate Blood Chem**, etc. — or **Generate all**
-5. PDFs open on the laptop → print
+4. Choose med tech and output formats (`PDF`, `DOCX`, `PNG`, `Record PNG`)
+5. Choose **Batch Printing** (`Yes` / `No`)
+6. Click **Generate CBC**, **Generate Blood Chem**, etc. — or **Generate all**
+7. PDFs open on the laptop → print
 
 The server unchecks `Include_Merge` and fills the `File` column after each successful report.
 
 ## Output formats
 
-Set in `.env`:
+For daily use, select one or more dashboard checkboxes:
+
+- PDF
+- DOCX
+- PNG
+- Record PNG (compact template, patient-record filename)
+
+The `.env` value is only the fallback default:
 
 ```env
 OUTPUT_FORMATS=pdf
 ```
 
-Options: `pdf`, `docx`, `png` (comma-separated for multiple).
+Options: `pdf`, `docx`, `png`, `record_png` (comma-separated for multiple).
+
+## Batch printing
+
+When **Batch Printing = Yes** and multiple reports are generated:
+
+- selected PDF outputs are combined into one batch PDF
+- selected DOCX outputs are combined into one batch DOCX
+- regular PNG and Record PNG outputs stay one file per report
+
+Batch PDF/DOCX files are saved in `output/reports/`. The temporary individual
+PDF/DOCX files used for the merge are removed after the batch file is created.
+
+**Record PNG** uses compact templates from `templates/records/` and saves PNGs
+with this all-caps filename format:
+
+```text
+<NAME> - <AGE><GENDER M/F> (<TEST NAME>).png
+```
+
+If a record image already exists, the regenerated file is saved as
+`_amended1`, `_amended2`, etc. instead of overwriting the old image.
+
+Outputs are separated by type:
+
+```text
+output/reports/        # normal PDF, DOCX, regular PNG
+output/record-images/  # compact patient-record PNGs
+```
 
 You can also pass `formats` in the POST body:
 
@@ -185,7 +222,7 @@ You can also pass `formats` in the POST body:
 {
   "sheetName": "CBC",
   "row": { "Name": "Juan Dela Cruz", "WBC": "4.13" },
-  "formats": ["pdf", "png"]
+  "formats": ["pdf", "png", "record_png"]
 }
 ```
 

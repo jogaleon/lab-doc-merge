@@ -58,6 +58,24 @@ GOOGLE_CREDENTIALS_PATH=credentials.json
 3. Check `Include_Merge` on one test row
 4. Click **Generate all included reports**
 
+## Sheet read range
+
+By default the app reads only this range on each tab:
+
+```text
+A1:AZ500
+```
+
+This avoids slow reads when checkbox/data validation is applied far down the
+sheet. If your data goes beyond row 500 or column AZ, update `config.json`:
+
+```json
+{
+  "lastColumnToRead": "AZ",
+  "maxRowsToRead": 500
+}
+```
+
 ## Security
 
 - `credentials.json` is in `.gitignore` — **never commit it**

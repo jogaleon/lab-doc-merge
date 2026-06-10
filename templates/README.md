@@ -12,7 +12,13 @@ templates/
     lipid-profile.docx
     hgba1c.docx
     thyroid.docx
-  relief/           ← relief med tech on shift
+  relief/           ← reliever med tech templates
+    cbc.docx
+    blood-chem.docx
+    lipid-profile.docx
+    hgba1c.docx
+    thyroid.docx
+  records/          ← compact templates for Record PNG output
     cbc.docx
     blood-chem.docx
     lipid-profile.docx
@@ -21,6 +27,7 @@ templates/
 ```
 
 You need **10 files total** (5 test types × 2 med techs).
+Record PNG needs **5 additional compact templates** in `templates/records/`.
 
 Med tech details (name, RMT license, signature image) live **inside each Word file** — not in the spreadsheet.
 
@@ -28,9 +35,10 @@ Med tech details (name, RMT license, signature image) live **inside each Word fi
 
 Priority order:
 
-1. **`Med_Tech` column** on the sheet row (`primary` or `relief`)
-2. **`ACTIVE_MED_TECH`** in `.env` (if no column on that row)
-3. **`defaultMedTech`** in `config.json` (fallback)
+1. **Dashboard Med tech dropdown** (`primary` or `reliever`)
+2. **`Med_Tech` column** on the sheet row (`primary` or `reliever`)
+3. **`ACTIVE_MED_TECH`** in `.env` (fallback)
+4. **`defaultMedTech`** in `config.json` (fallback)
 
 ## Placeholder format
 
@@ -50,3 +58,4 @@ Pathologist block stays the same in both med tech template sets unless you inten
 4. Save into `templates/primary/` or `templates/relief/` using the filenames above.
 
 See `docs/med-techs.md` for shift workflow.
+See `templates/records/README.md` for compact record PNG templates.
