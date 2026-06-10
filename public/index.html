@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lab Doc Merge</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Segoe UI, Arial, sans-serif;
+        line-height: 1.4;
+      }
+
+      body {
+        margin: 0;
+        background: #f4f7fb;
+        color: #1f2937;
+      }
+
+      main {
+        max-width: 720px;
+        margin: 48px auto;
+        padding: 0 20px 40px;
+      }
+
+      .card {
+        background: #fff;
+        border: 1px solid #d8e0ea;
+        border-radius: 12px;
+        padding: 28px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.8rem;
+      }
+
+      h2 {
+        margin: 24px 0 12px;
+        font-size: 1rem;
+        color: #374151;
+      }
+
+      p {
+        margin: 0 0 16px;
+        color: #4b5563;
+      }
+
+      button {
+        appearance: none;
+        border: 0;
+        border-radius: 10px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 12px 18px;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: #e5e7eb;
+        color: #1f2937;
+      }
+
+      button:disabled {
+        opacity: 0.7;
+        cursor: wait;
+      }
+
+      .buttons {
+        display: grid;
+        gap: 10px;
+      }
+
+      .status {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        display: none;
+      }
+
+      .status.show {
+        display: block;
+      }
+
+      .status.info {
+        background: #eff6ff;
+        color: #1d4ed8;
+      }
+
+      .status.success {
+        background: #ecfdf5;
+        color: #047857;
+      }
+
+      .status.error {
+        background: #fef2f2;
+        color: #b91c1c;
+      }
+
+      ul {
+        margin: 12px 0 0;
+        padding-left: 20px;
+      }
+
+      .meta {
+        margin-top: 18px;
+        font-size: 0.92rem;
+        color: #6b7280;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <h1>Lab Doc Merge</h1>
+        <p>
+          Check <strong>Include_Merge</strong> on ready rows in Google Sheets,
+          then generate by test type or all at once.
+        </p>
+
+        <h2>By test type</h2>
+        <div id="sheetButtons" class="buttons"></div>
+
+        <h2>All tests</h2>
+        <div class="buttons">
+          <button id="generateAllBtn" type="button" class="secondary">
+            Generate all included reports
+          </button>
+        </div>
+
+        <div id="status" class="status" role="status"></div>
+
+        <p class="meta">
+          Server must stay running on this computer. PDFs open here when
+          <code>AUTO_OPEN_PDF=true</code>.
+        </p>
+      </div>
+    </main>
+
+    <script>
+      const sheetButtons = document.getElementById('sheetButtons');
+      const generateAllBtn = document.getElementById('generateAllBtn');
+      const status = document.getElementById('status');
+      let isRunning = false;
+
+      function showStatus(type, html) {
+        status.className = `status show ${type}`;
+        status.innerHTML = html;
+      }
+
+      function setButtonsDisabled(disabled) {
+        isRunning = disabled;
+        generateAllBtn.disabled = disabled;
+        sheetButtons.querySelectorAll('button').forEach((button) => {
+          button.disabled = disabled;
+        });
+      }
+
+      function renderResult(data, emptyMessage) {
+        if (data.generatedCount === 0) {
+          showStatus('info', emptyMessage);
+          return;
+        }
+
+        let html = `<strong>${data.generatedCount}</strong> report(s) generated.`;
+
+        if (data.generated?.length) {
+          html += '<ul>';
+          for (const item of data.generated) {
+            html += `<li>${item.sheetName} — ${item.patientName || 'Unknown'} (${item.medTech})</li>`;
+          }
+          html += '</ul>';
+        }
+
+        if (data.errorCount > 0) {
+          html += `<p><strong>${data.errorCount}</strong> row(s) failed.</p><ul>`;
+          for (const item of data.errors) {
+            html += `<li>${item.sheetName} row ${item.rowNumber}: ${item.error}</li>`;
+          }
+          html += '</ul>';
+        }
+
+        showStatus(data.errorCount > 0 ? 'error' : 'success', html);
+      }
+
+      async function runGenerate({ sheetName, label }) {
+        if (isRunning) return;
+
+        setButtonsDisabled(true);
+        showStatus('info', `Generating ${label}...`);
+
+        try {
+          const body = sheetName ? { sheetName } : {};
+          const response = await fetch('/generate-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await response.json();
+
+          if (!response.ok || !data.ok) {
+            throw new Error(data.error || 'Generate failed');
+          }
+
+          const emptyMessage = sheetName
+            ? `No rows with <strong>Include_Merge</strong> checked on <strong>${sheetName}</strong>.`
+            : 'No rows with <strong>Include_Merge</strong> checked were found.';
+
+          renderResult(data, emptyMessage);
+        } catch (error) {
+          showStatus('error', error.message || 'Something went wrong');
+        } finally {
+          setButtonsDisabled(false);
+        }
+      }
+
+      async function loadSheets() {
+        try {
+          const response = await fetch('/api/sheets');
+          const data = await response.json();
+
+          if (!response.ok || !data.ok) {
+            throw new Error('Could not load sheet list');
+          }
+
+          sheetButtons.innerHTML = '';
+
+          for (const sheetName of data.sheets) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = `Generate ${sheetName}`;
+            button.addEventListener('click', () =>
+              runGenerate({ sheetName, label: sheetName })
+            );
+            sheetButtons.appendChild(button);
+          }
+        } catch (error) {
+          showStatus('error', error.message || 'Could not load sheets');
+        }
+      }
+
+      generateAllBtn.addEventListener('click', () =>
+        runGenerate({ label: 'all included reports' })
+      );
+
+      loadSheets();
+    </script>
+  </body>
+</html>

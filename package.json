@@ -1,0 +1,30 @@
+{
+  "name": "lab-doc-merge",
+  "version": "0.1.0",
+  "description": "Generate lab result documents from Google Sheets data (Autocrat replacement)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "generate": "node src/index.js --cli",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "lab",
+    "mail-merge",
+    "docx",
+    "google-sheets"
+  ],
+  "license": "UNLICENSED",
+  "dependencies": {
+    "csv-parse": "^5.6.0",
+    "docxtemplater": "^3.55.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "pdf-to-img": "^4.4.0",
+    "pizzip": "^3.1.7"
+  }
+}

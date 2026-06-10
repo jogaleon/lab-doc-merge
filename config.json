@@ -1,0 +1,38 @@
+{
+  "mergeColumn": "Include_Merge",
+  "fileColumn": "File",
+  "medTechColumn": "Med_Tech",
+  "defaultMedTech": "primary",
+  "medTechs": {
+    "primary": {
+      "label": "Primary Med Tech",
+      "templateFolder": "templates/primary"
+    },
+    "relief": {
+      "label": "Relief Med Tech",
+      "templateFolder": "templates/relief"
+    }
+  },
+  "sheets": {
+    "CBC": {
+      "templateFile": "cbc.docx",
+      "csv": "input/cbc.csv"
+    },
+    "Blood Chem": {
+      "templateFile": "blood-chem.docx",
+      "csv": "input/blood-chem.csv"
+    },
+    "Lipid Profile": {
+      "templateFile": "lipid-profile.docx",
+      "csv": "input/lipid-profile.csv"
+    },
+    "HGBA1C": {
+      "templateFile": "hgba1c.docx",
+      "csv": "input/hgba1c.csv"
+    },
+    "Thyroid": {
+      "templateFile": "thyroid.docx",
+      "csv": "input/thyroid.csv"
+    }
+  }
+}

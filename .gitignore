@@ -1,0 +1,10 @@
+node_modules/
+output/*
+!output/.gitkeep
+input/*.csv
+.env
+credentials.json
+*.log
+.DS_Store
+Thumbs.db
+~$*.docx
